@@ -179,7 +179,7 @@ body{font-family:"Nunito",ui-rounded,system-ui,sans-serif;font-weight:600;backgr
 .sheet .verdict{background:none;padding:0;margin:0;font-size:1.1rem;font-weight:900}
 .sheet .btn{flex:0 0 auto}.sheet.bad .btn.primary{background:var(--bad);border-color:#b71c1c}
 @keyframes up{from{transform:translateY(100%)}}
-.bn div{grid-template-columns:repeat(3,1fr);border-width:2px;border-bottom-width:4px;border-radius:22px}
+.bn div{grid-template-columns:repeat(4,1fr);border-width:2px;border-bottom-width:4px;border-radius:22px}
 .bn button{font-weight:900;text-transform:uppercase;letter-spacing:.04em;font-size:.66rem}
 .bn button[aria-selected=true]{background:color-mix(in srgb,var(--blue) 16%,var(--surface));color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue)}
 .bn button:active{transform:scale(.94)}
@@ -195,6 +195,7 @@ body{font-family:"Nunito",ui-rounded,system-ui,sans-serif;font-weight:600;backgr
 @keyframes xp{to{transform:translate(-50%,-80px);opacity:0}}
 .cf{position:fixed;inset:0;pointer-events:none;z-index:70}
 .flash.flip{animation:flip .45s cubic-bezier(.2,.8,.2,1)}
+.grp{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:.15s}.grp:hover{border-color:var(--blue)}.grp:active{transform:translateY(3px);border-bottom-width:2px}
 </style>
 </head>
 <body>
@@ -232,7 +233,7 @@ const ICON={
  auto:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>',
  flame:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.2 1 2 2 2-1-3 0-6 1-8z"/></svg>'
 };
-const TABS=[['learn','Učenje'],['stats','Napredak'],['list','Popis']];
+const TABS=[['learn','Učenje'],['groups','Skupine'],['stats','Napredak'],['list','Popis']];
 const GOAL=20;
 const S={mode:'learn',f:'sve',g:false,known:LS.get('oe-known',{}),qh:LS.get('oe-qh',{}),days:LS.get('oe-days',{}),set:Object.assign({theme:'auto',fs:16},LS.get('oe-set',{})),
   deck:[],i:0,back:false,qz:null,shuf:false,hideKnown:false,focus:false};
@@ -252,7 +253,7 @@ $('#bFs').onclick=()=>{S.set.fs=S.set.fs>=20?15:S.set.fs+1.5;LS.set('oe-set',S.s
 $('#bFocus').onclick=()=>{S.focus=!S.focus;document.body.classList.toggle('focus',S.focus);$('#bFocus').setAttribute('aria-pressed',S.focus)};
 matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change',applyTheme);
 /* data helpers */
-const pool=(quiz)=>DATA.filter(q=>(S.f==='sve'||q.k===S.f)&&(!S.g||q.im.length)&&(!quiz||q.s));
+const pool=(quiz)=>DATA.filter(q=>(S.grp?S.grp.includes(q.n):(S.f==='sve'||q.k===S.f)&&(!S.g||q.im.length))&&(!quiz||q.s));
 const tag=q=>`<span class="tag">${q.k==='k1'?'I. kolokvij':'II. kolokvij'}</span>`+(q.im.length?'<span class="tag">graf</span>':'');
 function ansHTML(q){
   let h='',open='';
@@ -267,16 +268,16 @@ function ansHTML(q){
   return h;
 }
 /* nav */
-function drawTabs(){$('#tabs').innerHTML=TABS.map(([m,l])=>`<button role="tab" data-m="${m}" aria-selected="${m==='learn'?!['stats','list'].includes(S.mode):S.mode===m}">${ICON[m]}<span>${l}</span></button>`).join('');
-  document.body.classList.toggle('lesson',LES.includes(S.mode));$('#filters').style.display=(S.mode==='stats'||LES.includes(S.mode))?'none':''}
+function drawTabs(){$('#tabs').innerHTML=TABS.map(([m,l])=>`<button role="tab" data-m="${m}" aria-selected="${m==='learn'?!['stats','list','groups'].includes(S.mode):S.mode===m}">${ICON[m]}<span>${l}</span></button>`).join('');
+  document.body.classList.toggle('lesson',LES.includes(S.mode));$('#filters').style.display=(S.mode==='stats'||S.mode==='groups'||LES.includes(S.mode))?'none':''}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;go(b.dataset.m)});
-function go(m,jump){clearTimeout(S.qz&&S.qz.to);S.mode=m;S.qz=null;S.jump=jump||0;drawTabs();window.scrollTo(0,0);start()}
+function go(m,jump){if(!S.keepG)S.grp=null;clearTimeout(S.qz&&S.qz.to);S.mode=m;S.qz=null;S.jump=jump||0;drawTabs();window.scrollTo(0,0);start()}
 $('#filters').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
   if(b.dataset.f)S.f=b.dataset.f;else S.g=!S.g;syncFilters();S.qz=null;start()});
 function syncFilters(){document.querySelectorAll('#filters .chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f?x.dataset.f===S.f:S.g))}
 $('#lb').addEventListener('click',()=>$('#lb').classList.remove('on'));
 document.addEventListener('click',e=>{const im=e.target.closest('figure img');if(im){$('#lb img').src=im.src;$('#lb').classList.add('on')}});
-function start(){({learn:renderLearn,cards:startCards,quiz:renderSetup,tf:renderSetup,cloze:renderSetup,speed:renderSetup,stats:renderStats,list:renderList})[S.mode]()}
+function start(){$('#app').onclick=null;({learn:renderLearn,cards:startCards,quiz:renderSetup,tf:renderSetup,cloze:renderSetup,speed:renderSetup,stats:renderStats,groups:renderGroups,list:renderList})[S.mode]()}
 /* ---------- flashcards ---------- */
 function startCards(keepIdx){
   if(S.jump){const q=DATA[S.jump-1];if(!pool().includes(q)){S.f='sve';S.g=false;syncFilters()}}
@@ -303,7 +304,7 @@ function renderCard(anim){
     ${S.back?`<div class="ans">${ansHTML(q)}</div>`:`<p class="hint">Dodirni karticu za odgovor</p>`}
   </div>
   ${S.back?`<div class="row"><button class="btn bad" data-a="n">Ne znam<span class="kbd">1</span></button><button class="btn ok" data-a="z">Znam<span class="kbd">2</span></button></div>`:''}
-  <div class="nav"><button class="btn" data-a="prev" ${S.i===0?'disabled':''}>←</button><button class="btn grow primary" data-a="flip">${S.back?'Natrag na pitanje':'Prikaži odgovor'}<span class="kbd">razmak</span></button><button class="btn" data-a="next" ${S.i>=S.deck.length-1?'disabled':''}>→</button></div>
+  <div class="nav"><button class="btn" data-a="prev" ${S.i===0?'disabled':''}>←</button><button class="btn grow primary" data-a="flip">${S.back?'Natrag na pitanje':'Prikaži odgovor'}<span class="kbd">razmak</span></button><button class="btn" data-a="next" ${S.i>=S.deck.length-1&&!S.grp?'disabled':''}>→</button></div>
   ${cardOpts()}`;
   const fc=$('#fc');let sx=0,sy=0,mv=false;
   fc.onclick=e=>{if(mv||e.target.closest('figure'))return;flip()};
@@ -322,9 +323,10 @@ function cardAct(a){
   if(a==='flip')return flip();
   if(a==='prev'&&S.i>0)return move(-1);
   if(a==='next'&&S.i<S.deck.length-1)return move(1);
+  if(a==='next'&&S.grp)return renderGrpDone();
   if(a==='z'||a==='n'){if(!S.back)return;S.known[q.n]=a;LS.set('oe-known',S.known);bump();if(a==='z')xp(5);
     if(S.hideKnown&&a==='z'){S.deck.splice(S.i,1);if(S.i>=S.deck.length)S.i=Math.max(0,S.deck.length-1);S.back=false;renderCard('in-r')}
-    else if(S.i<S.deck.length-1)move(1);else{S.back=false;renderCard()}}
+    else if(S.i<S.deck.length-1)move(1);else{S.back=false;if(S.grp)return renderGrpDone();renderCard()}}
 }
 document.addEventListener('keydown',e=>{
   if(/INPUT|TEXTAREA/.test(e.target.tagName)||e.metaKey||e.ctrlKey)return;
@@ -352,6 +354,7 @@ tf:['Točno ili netočno',n=>`Za svako pitanje procijeni je li ponuđeni odgovor
 cloze:['Dopuni riječ',n=>`Nadopuni rečenicu iz skripte točnom riječi. Dostupno: ${n} pitanja.`],
 speed:['Brzi krug',n=>`Imaš 15 sekundi za svako pitanje. Dostupno: ${n} pitanja.`]};
 function renderSetup(){
+  if(S.grp)return runQuiz(S.grp.filter(n=>DATA[n-1].s));
   const p=pool(true),n=p.length,weak=p.filter(q=>{const s=status(q.n);return s==='n'||s==='w'});
   const sizes=[10,20,50].filter(x=>x<n).concat([n]);const [ti,de]=MD[S.mode];
   $('#app').innerHTML=`<div class="card fadein"><div class="ghost">?</div><div class="qno">${S.mode==='quiz'?'Kviz':ti}</div><h2>${ti}</h2>
@@ -408,7 +411,7 @@ function renderResult(){
   const msg=pct>=90?'Odlično, to je sigurno znanje.':pct>=70?'Dobro ide – ponovi pogrešna i gotovo.':pct>=50?'Solidna osnova, još malo ponavljanja.':'Prođi kartice pa pokušaj ponovno.';
   $('#app').innerHTML=`<div class="card fadein"><div class="qno">Rezultat</div>
   <div class="ringwrap">${ring(0,pct+'%')}<div><h2 style="margin:0">${z.score} od ${z.ns.length} točno</h2><p style="margin:6px 0 0;color:var(--muted)">${msg}${z.best>=3?` Najduži niz: ${z.best}.`:''}</p></div></div>
-  <div class="row"><button class="btn primary" id="again">Novi kviz</button>${z.wrong.length?`<button class="btn" id="redo">Ponovi pogrešna (${z.wrong.length})</button>`:''}</div>
+  <div class="row"><button class="btn primary" id="again">${S.grp?'Ponovi skupinu':'Novi kviz'}</button>${z.wrong.length?`<button class="btn" id="redo">Ponovi pogrešna (${z.wrong.length})</button>`:''}</div>
   ${z.wrong.length?`<div style="margin-top:18px"><h3 class="sec" style="margin-bottom:4px">Pogrešno odgovorena</h3>${z.wrong.map(n=>{const q=DATA[n-1];return `<details class="rev"><summary>${q.n}. ${esc(q.t)}</summary><div class="ans">${ansHTML(q)}</div></details>`}).join('')}</div>`:''}</div>`;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{const c=document.querySelector('.ring .pg');if(c){const L=2*Math.PI*46;c.style.strokeDashoffset=L*(1-pct/100)}}));
   $('#again').onclick=()=>{S.qz=null;renderSetup()};
@@ -450,8 +453,36 @@ function renderList(){
   };
   $('#q').oninput=draw;draw();
 }
+function renderGroups(){
+  const G=[];for(let i=0;i<DATA.length;i+=10)G.push(DATA.slice(i,i+10));
+  const tot=DATA.filter(q=>status(q.n)==='z').length;
+  $('#app').innerHTML=`<div class="card hero fadein"><div class="qno">Skupine po 10 pitanja</div><h2>${tot} / ${DATA.length}</h2><div class="bar"><i style="width:${tot/DATA.length*100}%"></i></div></div>`+
+  G.map((g,i)=>{const k=g.filter(q=>status(q.n)==='z').length;
+    return `<button class="card grp fadein" data-i="${i}" style="animation-delay:${Math.min(i,12)*40}ms"><div class="meta" style="margin:0 0 8px"><b style="color:var(--ink);font-weight:900;font-size:1.05rem">Pitanja ${g[0].n}–${g[g.length-1].n}</b><span>${k} / ${g.length}${k===g.length?' 🏆':''}</span></div>
+    <div class="bar"><i style="width:${k/g.length*100}%"></i></div></button>`}).join('');
+  $('#app').onclick=e=>{const b=e.target.closest('.grp');if(b)renderGroupPick(+b.dataset.i)};
+}
+function renderGroupPick(i){
+  const g=DATA.slice(i*10,i*10+10),ns=g.map(q=>q.n),k=g.filter(q=>status(q.n)==='z').length;
+  window.scrollTo(0,0);
+  $('#app').innerHTML=`<button class="btn" id="gb" style="flex:none;width:auto;padding:8px 14px;margin-bottom:6px">← Skupine</button>
+  <div class="card hero fadein"><div class="qno">Skupina ${i+1}</div><h2>Pitanja ${ns[0]}–${ns[ns.length-1]}</h2><div class="bar"><i style="width:${k/g.length*100}%"></i></div>
+  <p class="ans" style="color:var(--muted);margin:8px 0 0">${k} / ${g.length}</p></div>
+  <h3 class="sec" style="margin:20px 2px 10px">Odaberi način učenja</h3>
+  <div class="meth">${METH.map((m,j)=>`<button class="mc" data-m="${m[0]}" style="--c:${m[4]};--i:${j}"><span class="mi">${m[1]}</span><span><b>${m[2]}</b><small>${m[3]}</small></span></button>`).join('')}</div>`;
+  $('#app').onclick=null;
+  $('#gb').onclick=()=>go('groups');
+  $('.meth').onclick=e=>{const b=e.target.closest('.mc');if(!b)return;S.grp=ns;S.keepG=1;go(b.dataset.m);S.keepG=0};
+}
+function renderGrpDone(){
+  const ns=S.grp,k=ns.filter(n=>status(n)==='z').length;if(k===ns.length)confetti();xp(20);
+  $('#app').innerHTML=`<div class="card fadein"><div class="qno">Rezultat</div><div class="ringwrap">${ring(0,k+'/'+ns.length)}<div><h2 style="margin:0">Pitanja ${ns[0]}–${ns[ns.length-1]}</h2><p style="margin:6px 0 0;color:var(--muted)">Znam: ${k} od ${ns.length}</p></div></div>
+  <div class="row"><button class="btn primary" id="rp">Ponovi skupinu</button><button class="btn" id="bk">← Skupine</button></div></div>`;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{const c=document.querySelector('.ring .pg');if(c)c.style.strokeDashoffset=2*Math.PI*46*(1-k/ns.length)}));
+  $('#rp').onclick=()=>startCards();$('#bk').onclick=()=>go('groups');
+}
 const LES=['cards','quiz','tf','cloze','speed'];
-ICON.learn=ICON.cards;S.xp=LS.get('oe-xp',0);
+ICON.learn=ICON.cards;ICON.groups='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>';S.xp=LS.get('oe-xp',0);
 $('#bBack').onclick=()=>go('learn');
 function xp(n){S.xp+=n;LS.set('oe-xp',S.xp);const e=document.createElement('div');e.className='xpop';e.textContent='+'+n+' XP';document.body.appendChild(e);setTimeout(()=>e.remove(),1100)}
 function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const c=document.createElement('canvas');c.className='cf';c.width=innerWidth;c.height=innerHeight;document.body.appendChild(c);const x=c.getContext('2d'),cl=['#58cc02','#1cb0f6','#ffc800','#ff4b4b','#ce82ff'];
